@@ -507,6 +507,43 @@ describe('Persistence', () => {
     expect(server.documents.has('chapter:one')).toBe(false);
   });
 
+  it('does not take its own write for somebody else’s when one lands while it is looking', async () => {
+    server.documents.set('chapter:one', { id: 'one', turn: 1 });
+    await persistence.load();
+
+    // The index is answered after the server has taken this session's write
+    // and before this session has heard that it did: two requests in the air
+    // at once, which is all it takes.
+    let answerIndex = (): void => undefined;
+    let answerWrite = (): void => undefined;
+    const index = new Promise<void>((resolve) => (answerIndex = resolve));
+    const written = new Promise<void>((resolve) => (answerWrite = resolve));
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (url.endsWith('?index')) await index;
+      const response = await server.fetch(url, init);
+      if (init?.method === 'PUT') await written;
+      return response;
+    });
+
+    const looking = persistence.refresh();
+    persistence.write('chapter:one', { id: 'one', turn: 2 });
+    await settle();
+    // On the server, and unacknowledged here. Then more is typed.
+    persistence.write('chapter:one', { id: 'one', turn: 3 });
+    answerIndex();
+    await looking;
+
+    // What was typed last is still what is in memory, and nobody was told
+    // that their own writing had come from outside the window.
+    expect(persistence.read('chapter:one')).toEqual({ id: 'one', turn: 3 });
+    expect(persistence.notice()).toBe('');
+    expect(persistence.changed()).toBe(0);
+
+    answerWrite();
+    await settle();
+    expect(server.documents.get('chapter:one')).toEqual({ id: 'one', turn: 3 });
+  });
+
   it('dismisses the notice, and says nothing until the next time', async () => {
     server.documents.set('story:abc', story('abc', 'The Lighthouse'));
     await persistence.load();

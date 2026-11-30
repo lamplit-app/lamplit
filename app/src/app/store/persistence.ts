@@ -134,6 +134,8 @@ export class Persistence implements StorageBackend {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private retryDelay = 0;
   private refreshing = false;
+  /** Counts every local write and delete, so a refresh can tell that one happened under it. */
+  private touched = 0;
 
   // -- startup ---------------------------------------------------------------
 
@@ -231,8 +233,17 @@ export class Persistence implements StorageBackend {
     if (!this.readyState() || this.refreshing) return;
     if (this.pending.size || this.draining || this.rejected.size) return;
     this.refreshing = true;
+    const touched = this.touched;
     try {
+      // Everything is fetched before anything is taken. The requests are
+      // awaited, and this session goes on writing while they are in the air:
+      // a write that lands on the server between the index and its own answer
+      // reads here as a revision this session does not hold — its own, taken
+      // for somebody else's — and the copy fetched for it would then replace
+      // whatever has been typed since. So the answers are held, and thrown
+      // away whole if this session wrote anything in the meantime.
       const moved: string[] = [];
+      const fetched = new Map<string, unknown>();
       const unaccounted = new Set(this.documents.keys());
       for (const collection of COLLECTIONS) {
         for (const entry of await this.api.index(collection)) {
@@ -245,7 +256,13 @@ export class Persistence implements StorageBackend {
         const ref = refOf(key);
         // Gone between the index and the read: rare, and the same outcome as
         // not having been in the index at all.
-        const document = ref ? await this.api.get(ref) : null;
+        fetched.set(key, ref ? await this.api.get(ref) : null);
+      }
+      // Written here while this was looking: what was fetched describes a
+      // moment that has passed. Nothing is lost by dropping it — the next
+      // time the window is looked at asks again, from a quiet start.
+      if (this.touched !== touched) return;
+      for (const [key, document] of fetched) {
         if (document === null) this.forget(key);
         else {
           this.documents.set(key, document);
@@ -314,6 +331,7 @@ export class Persistence implements StorageBackend {
     const ref = refOf(key);
     if (!ref) return;
     this.pending.set(key, { ref, kind });
+    this.touched += 1;
     // The document has changed since the server refused it — shorter, perhaps,
     // or deleted outright — so the answer it was given no longer applies.
     this.rejected.delete(key);
