@@ -5,7 +5,7 @@ onto the draft release, so it is written for the person downloading, not for the
 person who wrote the code. A section is written as the work happens, under
 `## Unreleased`, and renamed to the version when the tag goes out.
 
-## Unreleased
+## 0.3.0
 
 **An agent on this computer can read your stories and set them up.** Lamplit now keeps a door for
 an MCP client on the same machine — Claude Code, for one — at `http://127.0.0.1:4170/mcp`. Through

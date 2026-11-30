@@ -9,6 +9,48 @@ notes: **⋯ → About Lamplit → Release notes**, and the top bar says so when
 
 <!-- Generated from CHANGELOG.md by tools/release-notes.mjs. Edit the changelog. -->
 
+## 0.3.0
+
+**An agent on this computer can read your stories and set them up.** Lamplit now keeps a door for
+an MCP client on the same machine — Claude Code, for one — at `http://127.0.0.1:4170/mcp`. Through
+it an agent can read everything: every story and chapter, the lore, the settings a story is written
+under, and a search across all of it. And it can set things up: start a new story on its opening
+scene, change a story's narrator, cast, persona, style and world, rewrite a chapter's scene, and
+close a chapter with a story so far it wrote itself rather than asking the narration model. **It
+never writes a prompt or a response.** No tool exists that could, so what is written in a chapter
+stays yours and the model's; the one thing it can add there is the same cast note the app files
+when a character is switched in or out.
+
+**It answers this computer and nothing else.** The door is a listener of its own on `127.0.0.1`,
+refuses anything a web page could send, and is not reachable through **Share on this network**. It
+is open whenever Lamplit runs; `LAMPLIT_MCP=0` shuts it for a run and `LAMPLIT_MCP_PORT` moves it.
+**Preferences → Advanced → An agent on this computer** shows the address with a button to copy it —
+or, when 4170 was already taken, usually by a second copy of Lamplit, says so; Lamplit starts
+either way.
+
+**What an agent reads goes to whoever runs it** — for Claude, that is Anthropic — the way a story
+goes to the provider of the model that narrates it. The API key is in no answer. Before every change
+an agent makes, the document as it stood is copied into `backups/agent`, the newest twenty of each,
+so putting a file back undoes it.
+
+**The window catches up when you click into it**, not only when its tab comes back, and the notice
+now reads **"Changed outside this window; reloaded."** — a phone, a second tab and an agent are all
+outside it. The one thing not to do: let an agent change a chapter while a reply is arriving in it,
+because that reply is then lost. The guide has a new page, **An agent on this computer**, with the
+rest, and how to connect Claude Code.
+
+**Claude Desktop gets an extension.** Its chat cannot be given a local address like this one, so
+Lamplit now ships `lamplit.mcpb`, a small Claude Desktop extension that passes Claude's tool calls on
+to the door. **Preferences → Advanced → Install in Claude Desktop** saves it, and it is also on this
+release beside the installers. Open it and Claude Desktop installs it — after saying it is unsigned,
+which it is. Its tools are listed even while Lamplit is closed, and one used then says to start
+Lamplit and ask again. Install it again after each upgrade: Claude Desktop keeps the copy it was
+given. Where an organisation blocks extensions, the guide shows the line for Claude Desktop's
+configuration file that runs the same bridge with your own Node.js.
+
+**The zip is about six megabytes now**, up from one: the MCP SDK the door runs on travels inside
+it.
+
 ## 0.2.1
 
 **A long chapter stops costing full price on every turn.** Every request carries the whole prompt —
