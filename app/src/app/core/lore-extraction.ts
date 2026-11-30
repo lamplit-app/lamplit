@@ -1,3 +1,4 @@
+import { LORE_CATEGORIES as WIRE_LORE_CATEGORIES } from '@wire/documents';
 import { Chapter, LoreCategory, LoreEntry, OutboundMessage, Story } from './models';
 import { chapterTranscript } from './prompt-builder';
 
@@ -14,7 +15,7 @@ import { chapterTranscript } from './prompt-builder';
  * unticked one leaves no trace.
  */
 
-const LORE_CATEGORIES: readonly LoreCategory[] = ['fact', 'person', 'place', 'other'];
+const LORE_CATEGORIES: readonly LoreCategory[] = WIRE_LORE_CATEGORIES;
 
 /**
  * Asked for in the prompt whether or not the endpoint enforces a schema, so the

@@ -74,6 +74,9 @@ because the next chapter is usually the same place a moment later.
 Nothing is thrown away. The closed chapter keeps every message and its own copy of the summary it
 produced.
 
+An agent on this computer can close a chapter too, writing the summary itself rather than asking
+the model — see [An agent on this computer](agent.md).
+
 ### Lore from the chapter
 
 The summary keeps what the story needs to make sense. It cannot keep everything — a name in

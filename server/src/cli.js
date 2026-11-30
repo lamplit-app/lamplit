@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
+import { EXTENSION_FILE } from '../../wire/contract.mjs';
 import { DEFAULT_PORT } from './ports.js';
 
 /**
@@ -124,4 +125,25 @@ export function findBuiltApp(root) {
   const packaged = join(root, 'public');
   if (existsSync(join(packaged, 'index.html'))) return packaged;
   return builtApp(root);
+}
+
+/**
+ * The Claude Desktop extension this copy can hand over, or null when it has
+ * none. The same two places as the built app, in the same order: a packaged
+ * copy carries it beside its server (`tools/package.mjs` puts it there, and
+ * the desktop build copies it into `resources/app`), and a checkout has it in
+ * `build/` once `npm run mcpb` or `npm run package` has made it — and not
+ * before, which is a development run's 404.
+ *
+ * Asked at request time rather than once at start, so that building it while
+ * a development server is running is enough.
+ *
+ * @param {string} root the folder the app was unzipped or cloned into
+ * @returns {string | null}
+ */
+export function findExtension(root) {
+  for (const candidate of [join(root, EXTENSION_FILE), join(root, 'build', EXTENSION_FILE)]) {
+    if (existsSync(candidate)) return candidate;
+  }
+  return null;
 }

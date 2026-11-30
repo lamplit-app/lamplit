@@ -31,7 +31,7 @@ const host = process.env['LAMPLIT_HOST'] ?? '127.0.0.1';
 const shouldOpen =
   process.env['LAMPLIT_OPEN'] === '0' ? false : options.open || process.env['LAMPLIT_OPEN'] === '1';
 
-const { build, previousVersion, upgraded, updates, sharing, shared, server, url, backup } =
+const { build, previousVersion, upgraded, updates, sharing, shared, agent, server, url, backup } =
   await bootstrap({
     root: ROOT,
     dataDir,
@@ -63,6 +63,13 @@ if (shared.share) {
   console.warn(`  sharing was on, but could not be opened: ${shared.error}`);
 }
 
+// Said at every start for the same reason: it is a way into the writing, and
+// the address is what a reader registers with Claude Code once and for all.
+const door = agent.status();
+if (door.on) console.log(`  agents     ${door.url} — MCP, for an agent on this computer`);
+else if (door.error) console.warn(`  the agent door could not be opened: ${door.error}`);
+else console.log('  agents     door shut (LAMPLIT_MCP=0)');
+
 // The failure has already been said; a backup that was taken is worth a line.
 void backup.then((made) => made && console.log(`  backup     ${made}`));
 
@@ -70,9 +77,12 @@ if (shouldOpen) openBrowser(url);
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {
-    // The shared listener first: a phone holding a socket open must not be
-    // what keeps the process alive after somebody has asked it to stop.
-    void sharing.close().finally(() => server.close(() => process.exit(0)));
+    // The shared listener and the agent door first: a phone or an agent
+    // holding a socket open must not be what keeps the process alive after
+    // somebody has asked it to stop.
+    void Promise.allSettled([sharing.close(), agent.close()]).finally(() =>
+      server.close(() => process.exit(0)),
+    );
   });
 }
 

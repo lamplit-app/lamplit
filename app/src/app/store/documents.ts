@@ -1,9 +1,5 @@
-import {
-  DEFAULT_ROLEPLAY,
-  DEFAULT_SCAN,
-  DEFAULT_STORY_TITLE,
-  DEFAULT_STYLE,
-} from '../core/defaults';
+import * as wire from '@wire/documents';
+import { DEFAULT_STORY_TITLE } from '../core/defaults';
 import { CHARACTER_COLOURS } from '../core/character-colours';
 import { Chapter, ChapterMessage, Character, Story } from '../core/models';
 import { StorageBackend } from './storage';
@@ -22,75 +18,20 @@ export const KEYS = {
 } as const;
 
 /**
- * A v4 UUID: `crypto.randomUUID` where the browser offers it, sixteen bytes of
- * `getRandomValues` with the version and variant bits set where it does not.
- *
- * It does not on a phone. `randomUUID` is one of the APIs a browser withholds
- * from a page that did not arrive over HTTPS, and a phone reaches Lamplit at
- * `http://192.168.x.x` — plain HTTP by design, see share.js, and #21 for why a
- * certificate is not a thing this can simply add. The desktop never notices,
- * because `127.0.0.1` and `localhost` count as secure. So the first store to
- * need an id on the phone threw at construction, before anything was on
- * screen, and a paired phone got the boot screen and then a blank page.
+ * Ids, times and the shapes of a new story and chapter are the wire's, so that
+ * the server makes them exactly as the app does; `wire/documents.mjs` says why
+ * `newId` has a fallback for a phone on plain HTTP. Typed here, so a field
+ * that drifts from `core/models.ts` there is a compile error here.
  */
-export function newId(): string {
-  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  const hex = Array.from(bytes, (byte, at) => stamped(byte, at).toString(16).padStart(2, '0'));
-  return [hex.slice(0, 4), hex.slice(4, 6), hex.slice(6, 8), hex.slice(8, 10), hex.slice(10)]
-    .map((group) => group.join(''))
-    .join('-');
-}
-
-/** The seventh byte carries the version, the ninth the variant; the rest are random. */
-function stamped(byte: number, at: number): number {
-  if (at === 6) return (byte & 0x0f) | 0x40;
-  if (at === 8) return (byte & 0x3f) | 0x80;
-  return byte;
-}
-
-export function now(): string {
-  return new Date().toISOString();
-}
+export const newId: () => string = wire.newId;
+export const now: () => string = wire.now;
 
 export function newStory(title = DEFAULT_STORY_TITLE): Story {
-  return {
-    id: newId(),
-    title,
-    createdAt: now(),
-    updatedAt: now(),
-    mode: 'narrator',
-    narrator: { useDefault: true, prompt: '' },
-    characters: [],
-    roleplay: { ...DEFAULT_ROLEPLAY, instruction: { useDefault: true, prompt: '' } },
-    persona: { name: '', description: '' },
-    style: { ...DEFAULT_STYLE },
-    world: {
-      storySoFar: '',
-      summary: { useDefault: true, prompt: '' },
-      entries: [],
-      scan: { ...DEFAULT_SCAN },
-      extractLore: false,
-    },
-    activeChapterId: '',
-    chapterCounter: 0,
-    autoTheme: false,
-  };
+  return wire.storyDocument({ title });
 }
 
 export function newChapter(storyId: string, number: number, scene = '', title = ''): Chapter {
-  return {
-    id: newId(),
-    storyId,
-    number,
-    title,
-    scene,
-    status: 'writing',
-    summary: '',
-    createdAt: now(),
-    updatedAt: now(),
-    messages: [],
-  };
+  return wire.chapterDocument(storyId, number, scene, title);
 }
 
 export function readStories(storage: StorageBackend): Story[] {

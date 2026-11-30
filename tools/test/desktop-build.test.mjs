@@ -3,8 +3,11 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
+import { findExtension } from '../../server/src/cli.js';
+import { EXTENSION_FILE } from '../../wire/contract.mjs';
 import { builderArgs, parseArguments } from '../lib/desktop-build.mjs';
 import { rootVersion } from '../lib/script.mjs';
+import { STAGED_EXTENSION } from '../lib/staged-tree.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -209,6 +212,16 @@ describe('what the desktop build lays down beside the shell', () => {
       ['../build/desktop-stage/public', 'app/public'],
       ['../build/desktop-stage/node_modules', 'app/node_modules'],
       ['../build/desktop-stage/package.json', 'app/package.json'],
+      ['../build/desktop-stage/lamplit.mcpb', 'app/lamplit.mcpb'],
     ]);
+  });
+
+  it('puts the Claude Desktop extension where the server looks for it, under its one name', () => {
+    // `findExtension(root)` looks at the top of the folder the server runs
+    // from, which is `resources/app` in an install; the stage is where the
+    // packager put it. One name in the wire for all three.
+    const pair = pairs.find(([from]) => from.endsWith('.mcpb'));
+    assert.deepEqual(pair, [`../build/desktop-stage/${STAGED_EXTENSION}`, `app/${EXTENSION_FILE}`]);
+    assert.equal(findExtension(join(ROOT, 'no-such-folder')), null);
   });
 });

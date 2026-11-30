@@ -62,6 +62,7 @@ who want to *read what comes out*. Two things follow from that:
 | **Per-message control** | Edit, regenerate, replay from here, copy, delete. Stop mid-stream keeps the partial answer. |
 | **Every provider on the list, or your own** | OpenAI, Anthropic, Google, OpenRouter, NanoGPT, Ollama and the rest, each filling in its own URL and linking to where it hands out keys — or paste any URL that answers `/models` and `/chat/completions`. Streaming, with the provider's real token usage shown after each reply. |
 | **Plain files on disk** | `settings.json`, `stories/<id>.json`, `chapters/<id>.json` — read once when the app starts and written straight back, with no second copy in the browser to fall out of step with them. Copy the folder and you have copied everything. Zipped to `backups/` once a day. |
+| **An agent on this computer** | An MCP client on the same machine — Claude Code, for example — can read every story and set stories up: seed one, tend its world and cast, close a chapter. It never writes a prompt or a response; no tool exists that could. Claude Desktop connects through a small extension, `lamplit.mcpb`, that **Preferences → Advanced** hands over. See [An agent on this computer](docs/agent.md). |
 
 ## A look around
 
@@ -90,7 +91,7 @@ who you play, then the opening scene — and you are writing.
 npm run package
 ```
 
-builds a self-contained folder and a ~1 MB zip — the same one every release publishes as
+builds a self-contained folder and a ~6 MB zip — the same one every release publishes as
 [Lamplit.zip](https://github.com/lamplit-app/lamplit/releases/latest/download/Lamplit.zip).
 Unzip it anywhere, run `start.bat` (Windows), `start.command` (macOS) or `./start.sh` (Linux), and
 the app opens in your browser with no install step at all.
@@ -118,6 +119,8 @@ builds the desktop installers for whatever OS you are on. See
 | [Your data](docs/your-data.md) | Where files live, backups, offline, several stories |
 | [The desktop app](docs/desktop.md) | One download, one icon, and where it keeps your stories |
 | [Running it anywhere](docs/running-anywhere.md) | Building the zip and running it on another machine |
+| [On your phone](docs/on-your-phone.md) | Reading and writing on a phone on the same network |
+| [An agent on this computer](docs/agent.md) | Letting an agent read your stories and set them up, and what it sends away |
 | [Development](docs/development.md) | Repo layout, scripts, tests, how the pictures are made |
 
 ## A note on your API key
@@ -129,6 +132,9 @@ on your network can reach it — unless you turn sharing on under **Preferences 
 opens a second listener your phone can reach after it has scanned a code. A phone that has scanned
 it can read the key, so share on a network you trust. Don't run Lamplit on a machine you share, and
 don't put it on the open internet.
+
+The door for an agent on this computer, on `127.0.0.1:4170`, never hands out the key. Whatever an
+agent does read from your stories goes to whoever runs that agent.
 
 ## Status
 
@@ -146,7 +152,8 @@ completion (non-chat) endpoints.
 
 ## Built with
 
-Angular 22 (standalone, signals, zoneless) · Angular Material · Express 5 · Playwright · Vitest.
+Angular 22 (standalone, signals, zoneless) · Angular Material · Express 5 · the MCP TypeScript SDK
+· Playwright · Vitest.
 No state library, no HTTP client, no model SDK — `fetch` and a hand-written SSE reader.
 
 ## License

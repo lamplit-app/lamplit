@@ -27,7 +27,8 @@ keeps your documents in your own profile:
 **File → Open data folder** opens it, which is easier than typing any of that.
 
 Inside is exactly the layout [Your data](your-data.md) describes — `settings.json`,
-`stories/<id>.json`, `chapters/<id>.json` — and the daily zip in `backups` beside it. Copy the
+`stories/<id>.json`, `chapters/<id>.json` — and the daily zip in `backups` beside it, with what an
+[agent](agent.md) replaced in `backups/agent`. Copy the
 folder and you have copied everything; drop it into the same place on another machine and the
 stories are there.
 
@@ -92,7 +93,9 @@ next launch opens at the default size.
   listener on port 4177 for your phone. The first time you do, Windows asks whether to allow
   Lamplit through the firewall; say yes for private networks, or the phone gets nothing.
   [From your phone](running-anywhere.md) and [On your phone](on-your-phone.md) are the whole of it,
-  and both work the same here as in the zip.
+  and both work the same here as in the zip. One port does stay put: **4170**, on the loopback
+  address only, where an agent on this computer reaches your stories — see
+  [An agent on this computer](agent.md).
 - **The files are the same files.** A story written in the desktop app opens in the zip, and the
   other way round.
 

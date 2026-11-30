@@ -115,4 +115,29 @@ describe('the server’s production closure', () => {
       );
     }
   });
+
+  it('carries the MCP SDK the agent door runs on, and not the client its tests use', () => {
+    // Nothing but `server/src/mcp/` imports these, and a server without them
+    // still answers /api/health — the door alone stays shut. The client is a
+    // devDependency of the server, so it must never be walked into the stage.
+    const names = [...productionClosure({ root: ROOT, from: join(ROOT, 'server') }).keys()].map(
+      (place) => place.replace(/^(?:server\/)?node_modules\//, ''),
+    );
+    for (const wanted of ['@modelcontextprotocol/server', '@modelcontextprotocol/core', 'zod']) {
+      assert.ok(names.includes(wanted), `${wanted} is not staged`);
+    }
+    assert.equal(names.includes('@modelcontextprotocol/client'), false);
+  });
+
+  it('starts from the named dependencies only, when asked to, and still follows theirs', () => {
+    // The Claude Desktop extension's case: one file of the server, which
+    // imports some of what the server depends on and not the rest.
+    const root = fixture();
+    trees.push(root);
+    const staged = productionClosure({ root, from: join(root, 'server'), only: ['express'] });
+    assert.deepEqual([...staged.keys()], ['node_modules/express']);
+    // Its own pinned debug travels inside it, and qs — the server's, not
+    // express's — stays behind.
+    assert.equal(staged.has('server/node_modules/qs'), false);
+  });
 });

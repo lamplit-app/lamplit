@@ -165,7 +165,7 @@ Each download is about 110 MB, nearly all of it the browser engine the window is
 </p>
 
 <p class="li-quiet">
-Other ways to run it: <a href="running-anywhere.html">the zip</a>, one megabyte, for a Mac or any
+Other ways to run it: <a href="running-anywhere.html">the zip</a>, six megabytes, for a Mac or any
 machine that already has Node.js.
 </p>
 

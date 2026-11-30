@@ -1,5 +1,6 @@
 import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
+import { EXTENSION_FILE } from '../../wire/contract.mjs';
 
 /**
  * What ships, and where each piece of it sits.
@@ -15,6 +16,15 @@ import { parseArgs } from 'node:util';
  * The two start scripts and the README are held here in full because they are
  * the whole of what a reader who has never seen the repository is handed.
  */
+
+/**
+ * Where the Claude Desktop extension sits in the stage: at the top, beside
+ * `server/`, which is the first place `findExtension` in `server/src/cli.js`
+ * looks — the packaged server's root is the stage's root. The one file in the
+ * stage that is neither copied in whole nor written from text here: it is
+ * built (`tools/lib/mcpb.mjs`), then copied in.
+ */
+export const STAGED_EXTENSION = EXTENSION_FILE;
 
 /**
  * The command line, read. Throws rather than exiting, so the script says it in
@@ -317,6 +327,22 @@ Options
   start.bat --data D:\\stories  keep the documents somewhere else
   LAMPLIT_OPEN=0                    do not open a browser
   LAMPLIT_BACKUP=0                  do not take the daily backup
+  LAMPLIT_MCP=0                     do not open the door for agents (below)
+  LAMPLIT_MCP_PORT=4171             open it on another port than 4170
+
+An agent on this computer
+-------------------------
+An MCP client running on this machine (Claude Code, for example) can read every
+story and set stories up at http://127.0.0.1:4170/mcp. It never writes a prompt
+or a response, and nothing off this computer can reach that address. What an
+agent reads goes to whoever runs it. Before each change it makes, a copy of the
+document goes into "backups/agent".
+
+For Claude Desktop, open lamplit.mcpb (in this folder, or from Preferences >
+Advanced > Install in Claude Desktop) and Claude Desktop installs it. It is
+unsigned, and Claude Desktop says so. Lamplit has to be running for its tools
+to work. The guide's page on agents has the rest:
+https://lamplit-app.github.io/lamplit/agent.html
 
 Your API key
 ------------
@@ -376,11 +402,12 @@ export function stagedFiles({ version, description, server, stamp, stampFile, po
 export function stagedCopies({ root, builtApp, licencesFile }) {
   return [
     { from: join(root, 'server', 'src'), to: 'server/src' },
-    // The one file the server and the app both read: the header name, the
-    // collections, the paths and the words of a refusal. `server/src` imports
-    // it as `../../wire/contract.mjs`, so it has to sit beside `server/` in
-    // the stage exactly as it sits beside it in the repository — the app's own
-    // copy is already inside the bundle below.
+    // What the server and the app both read: the contract — the header name,
+    // the collections, the paths and the words of a refusal — and, for the
+    // agent door, the shapes of a story and the cast rules. `server/src`
+    // imports them as `../../wire/…`, so the folder has to sit beside
+    // `server/` in the stage exactly as it sits beside it in the repository —
+    // the app's own copy is already inside the bundle below.
     { from: join(root, 'wire'), to: 'wire' },
     { from: builtApp, to: 'public' },
     // The licences of everything bundled into that JavaScript. Angular writes

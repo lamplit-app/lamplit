@@ -6,9 +6,17 @@ import { builtApp } from '../server/src/cli.js';
 import { DEFAULT_PORT } from '../server/src/ports.js';
 import { collectEntries, writeZip } from '../server/src/zip.js';
 import { STAMP_FILE, buildStamp } from '../server/src/version.js';
+import { EXTENSION_FILE } from '../wire/contract.mjs';
+import { buildExtension } from './lib/mcpb.mjs';
 import { productionClosure } from './lib/production-closure.mjs';
 import { readJson, script } from './lib/script.mjs';
-import { modeOf, parseArguments, stagedCopies, stagedFiles } from './lib/staged-tree.mjs';
+import {
+  STAGED_EXTENSION,
+  modeOf,
+  parseArguments,
+  stagedCopies,
+  stagedFiles,
+} from './lib/staged-tree.mjs';
 
 /**
  * `npm run package` — the whole app as one folder, and that folder as one zip.
@@ -27,6 +35,8 @@ import { modeOf, parseArguments, stagedCopies, stagedFiles } from './lib/staged-
  *                           version.json stamped into it (see server/src/version.js)
  *     node_modules/         the server's production dependencies, and only those
  *                           — plus, where npm put one there, server/node_modules/
+ *     lamplit.mcpb          the Claude Desktop extension (tools/lib/mcpb.mjs),
+ *                           which Preferences → Advanced hands over
  *     package.json  README.txt
  *     data/                 created on first run, next to the script
  *
@@ -111,6 +121,18 @@ if (options.zipOnly) {
   }
   console.log(`   ${dependencies.size} packages`);
   console.log(`   stamped  build ${stamp.build}, commit ${stamp.commit || '(no git)'}`);
+
+  step('making the Claude Desktop extension');
+  // Into build/ first, where a development run's Install link finds it too,
+  // then beside the staged server, where a packaged one does — and where the
+  // desktop build and the release workflow take it from.
+  await mkdir(outDir, { recursive: true });
+  const extension = join(outDir, EXTENSION_FILE);
+  const made = await buildExtension({ root: ROOT, version, target: extension }).catch((error) =>
+    fail(`could not make ${EXTENSION_FILE}: ${error.message}`),
+  );
+  await cp(extension, join(stageDir, STAGED_EXTENSION));
+  console.log(`   ${STAGED_EXTENSION}  (${megabytes(made.size)}, ${made.entries.length} files)`);
 }
 
 if (options.zip === false) {

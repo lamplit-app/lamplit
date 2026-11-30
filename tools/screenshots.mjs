@@ -1021,6 +1021,9 @@ async function freshServer({ withStory = false } = {}) {
       LAMPLIT_PORT: String(appPort),
       LAMPLIT_BACKUP: '0',
       LAMPLIT_OPEN: '0',
+      // A seeded folder of pretend stories is nothing to offer an agent, and
+      // the door's port belongs to the developer's own Lamplit.
+      LAMPLIT_MCP: '0',
     },
     stdio: 'ignore',
   });

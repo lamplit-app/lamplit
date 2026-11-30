@@ -22,7 +22,9 @@
     "module": "preserve",
     "allowJs": true,
     "paths": {
-      "@wire": ["../wire/contract.mjs"]
+      "@wire": ["../wire/contract.mjs"],
+      "@wire/documents": ["../wire/documents.mjs"],
+      "@wire/cast": ["../wire/cast.mjs"]
     }
   },
   "angularCompilerOptions": {

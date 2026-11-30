@@ -1,12 +1,13 @@
 import { ChildProcess, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { REV_HEADER, SETTINGS_ID } from '../../wire/contract.mjs';
-import { builtApp } from '../../server/src/cli.js';
+import { EXTENSION_FILE, REV_HEADER, SETTINGS_ID } from '../../wire/contract.mjs';
+import { builtApp, findExtension } from '../../server/src/cli.js';
 import { DocumentStore } from '../../server/src/store.js';
+import { buildExtension } from '../../tools/lib/mcpb.mjs';
 import { freePort, waitForHealth } from '../../tools/lib/script.mjs';
 
 /**
@@ -27,6 +28,23 @@ export const BUILT_APP: string = builtApp(ROOT);
 /** The specs skip rather than fail when the app has not been built. */
 export const IS_BUILT = existsSync(join(BUILT_APP, 'index.html'));
 
+/**
+ * The Claude Desktop extension a server from this checkout hands over, made
+ * into `build/` when there is none yet — which is what `npm run mcpb` does,
+ * and where `findExtension` looks in a checkout. Made rather than skipped:
+ * the Install link only shows when there is a file behind it, and a spec that
+ * skipped without one would never have run on a fresh clone.
+ */
+export async function ensureExtension(): Promise<string> {
+  const found = findExtension(ROOT);
+  if (found) return found;
+  const target = join(ROOT, 'build', EXTENSION_FILE);
+  await mkdir(dirname(target), { recursive: true });
+  const version = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8')).version as string;
+  await buildExtension({ root: ROOT, version, target });
+  return target;
+}
+
 export class PersistenceServer {
   readonly dataDir: string;
   readonly port: number;
@@ -43,10 +61,18 @@ export class PersistenceServer {
    * binding every interface raises the Windows firewall prompt on `npm run e2e`.
    */
   readonly sharedUrl: string;
+  /**
+   * Where the server keeps its backups, which for this suite means the journal
+   * of what the agent door replaced. Its own temporary folder: left to default,
+   * it is the repository's own `backups/`, and a spec that writes through the
+   * door would leave files there.
+   */
+  readonly backupsDir: string;
   private child: ChildProcess | null = null;
 
-  private constructor(dataDir: string, port: number, sharePort: number) {
+  private constructor(dataDir: string, backupsDir: string, port: number, sharePort: number) {
     this.dataDir = dataDir;
+    this.backupsDir = backupsDir;
     this.port = port;
     this.sharePort = sharePort;
     this.url = `http://127.0.0.1:${port}`;
@@ -56,7 +82,8 @@ export class PersistenceServer {
   /** A fresh folder and a free port, so nothing carries over between tests. */
   static async create(): Promise<PersistenceServer> {
     const dataDir = await mkdtemp(join(tmpdir(), 'lamplit-e2e-'));
-    return new PersistenceServer(dataDir, await freePort(), await freePort());
+    const backupsDir = await mkdtemp(join(tmpdir(), 'lamplit-e2e-backups-'));
+    return new PersistenceServer(dataDir, backupsDir, await freePort(), await freePort());
   }
 
   async start(): Promise<void> {
@@ -70,6 +97,11 @@ export class PersistenceServer {
         LAMPLIT_SHARE_PORT: String(this.sharePort),
         LAMPLIT_SHARE_HOST: '127.0.0.1',
         LAMPLIT_BACKUP: '0',
+        LAMPLIT_BACKUP_DIR: this.backupsDir,
+        // Open, so every spec starts the door the way a reader's copy does, but
+        // on any free port: the suite runs servers one after another, and 4170
+        // belongs to whatever Lamplit the developer has open.
+        LAMPLIT_MCP_PORT: '0',
       },
       stdio: 'ignore',
     });
@@ -131,6 +163,21 @@ export class PersistenceServer {
   async dispose(): Promise<void> {
     await this.stop();
     await rm(this.dataDir, { recursive: true, force: true });
+    await rm(this.backupsDir, { recursive: true, force: true });
+  }
+
+  /**
+   * Where the agent door is: asked of the server, the way the app asks it,
+   * because the door is on whatever port was free when it started.
+   */
+  async agentUrl(): Promise<string> {
+    const state = (await (await fetch(`${this.url}/api/server/agent`)).json()) as {
+      on: boolean;
+      url: string;
+      error: string;
+    };
+    if (!state.on) throw new Error(`the agent door is not open: ${state.error || 'turned off'}`);
+    return state.url;
   }
 
   /**

@@ -1,3 +1,5 @@
+import { activeCharacter as wireActiveCharacter } from '@wire/cast';
+import { MOVABLE_BLOCKS as MOVABLE } from '@wire/documents';
 import {
   AUTHOR_DIRECTIONS_PROMPT,
   DEFAULT_NARRATOR_PROMPT,
@@ -35,7 +37,8 @@ export type { BlockId };
  * weighs most is a matter of taste — so it is the writer's, per story.
  */
 export const PINNED_FIRST: readonly BlockId[] = ['mode'];
-export const MOVABLE_BLOCKS: readonly BlockId[] = ['persona', 'story-so-far', 'lore', 'scene'];
+/** The four, in the shipped order; the list is the wire's, for the server to check against. */
+export const MOVABLE_BLOCKS: readonly BlockId[] = MOVABLE;
 export const PINNED_LAST: readonly BlockId[] = ['style', 'author'];
 
 /** Why a block has no handle, in the preview's own words. */
@@ -442,15 +445,12 @@ export function isOneAtATime(story: Pick<Story, 'mode' | 'roleplay'>): boolean {
 }
 
 /**
- * Who the model is playing. Naming nobody, or naming somebody who is not in
- * the scene, falls back to the first character who is — a story is never left
- * with a voice it cannot use.
+ * Who the model is playing — the first character in the scene when the story
+ * names nobody who is. The wire's (`wire/cast.mjs`), because a cast record the
+ * server files has to agree with the app about who that is.
  */
-export function activeCharacter(story: Pick<Story, 'characters' | 'roleplay'>): Character | null {
-  const cast = story.characters.filter((c) => c.enabled && c.name.trim());
-  const named = cast.find((c) => c.id === story.roleplay.activeCharacterId);
-  return named ?? cast[0] ?? null;
-}
+export const activeCharacter: (story: Pick<Story, 'characters' | 'roleplay'>) => Character | null =
+  wireActiveCharacter;
 
 /**
  * The summarisation request behind "Close chapter". It carries the story so far

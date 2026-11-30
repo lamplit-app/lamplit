@@ -28,8 +28,9 @@ files:
 extraResources:
   - from: ../build/desktop-stage/server
     to: app/server
-  # Beside the server, because the server imports it as `../../wire/…`. Two
-  # files' worth, and without it nothing starts.
+  # Beside the server, because the server imports it as `../../wire/…`. A
+  # few files' worth, copied as a folder so a new one needs no line here, and
+  # without it nothing starts.
   - from: ../build/desktop-stage/wire
     to: app/wire
   - from: ../build/desktop-stage/public
@@ -40,6 +41,11 @@ extraResources:
   # own ES modules are read as CommonJS and none of them parse.
   - from: ../build/desktop-stage/package.json
     to: app/package.json
+  # The Claude Desktop extension, beside the server, where the server looks
+  # for it when Preferences offers it for download. Without it the window
+  # simply has no Install in Claude Desktop link.
+  - from: ../build/desktop-stage/lamplit.mcpb
+    to: app/lamplit.mcpb
 
 # Electron will load an app folder sitting beside app.asar in preference to the
 # asar itself, which is a way in for anything that can write next to the

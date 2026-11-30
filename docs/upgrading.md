@@ -1,6 +1,6 @@
 # Upgrading
 
-[← Documentation](README.md) · Previous: [On your phone](on-your-phone.md) · Next: [Development](development.md)
+[← Documentation](README.md) · Previous: [An agent on this computer](agent.md) · Next: [Development](development.md)
 
 ---
 
@@ -19,6 +19,11 @@ stories sit *inside* what you are replacing.
 
 The zip is the only one that needs a decision, because the folder you downloaded holds both the
 app and — after the first run — the stories.
+
+If you use Lamplit from Claude Desktop, install its extension again from the new version's
+**Preferences → Advanced → Install in Claude Desktop**: Claude Desktop keeps the copy it was given
+and does not update it. [An agent on this computer](agent.md#after-upgrading-lamplit) says what an
+old copy does in the meantime.
 
 ## The zip, in detail
 

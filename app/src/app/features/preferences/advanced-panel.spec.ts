@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdvancedPanel } from './advanced-panel';
+import { AgentStore } from '../../store/agent-store';
 import { SettingsStore } from '../../store/settings-store';
 import { ShareStore } from '../../store/share-store';
 import { KEYS } from '../../store/documents';
@@ -152,6 +153,142 @@ describe('AdvancedPanel', () => {
     it('is the first thing the folded panel says about itself', async () => {
       await openSharing({ share: true, port: 4177, addresses: ['192.168.1.5'] });
       expect(summary()).toBe('shared on this network');
+    });
+  });
+
+  /**
+   * The door an agent on this computer comes in by. There is no switch — it is
+   * open unless the run said otherwise — so what the panel owes the reader is
+   * where it is, or why it is not, and nothing at all where the server has no
+   * door to report: an older build, or a paired phone, which the route refuses.
+   */
+  describe('an agent on this computer', () => {
+    const URL = 'http://127.0.0.1:4170/mcp';
+
+    async function openAgent(state: Record<string, unknown> | null): Promise<void> {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((url: string) =>
+          Promise.resolve(
+            state !== null && url === '/api/server/agent'
+              ? new Response(JSON.stringify(state), {
+                  status: 200,
+                  headers: { 'content-type': 'application/json' },
+                })
+              : new Response(JSON.stringify({ ok: false, error: 'no such endpoint' }), {
+                  status: 404,
+                }),
+          ),
+        ),
+      );
+      await TestBed.inject(AgentStore).load();
+      open();
+    }
+
+    function section(): HTMLElement | null {
+      return host().querySelector<HTMLElement>('section[aria-labelledby="agent-door"]');
+    }
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('says where the door is, what an agent may do there and what it never does', async () => {
+      await openAgent({ on: true, port: 4170, url: URL, error: '' });
+
+      const shown = section();
+      expect(shown?.textContent).toContain('An agent on this computer');
+      expect(shown?.querySelector('code')?.textContent).toBe(URL);
+      expect(shown?.textContent).toContain('never writes a prompt or a response');
+      expect(shown?.querySelector('.li-warning')).toBeNull();
+      // Named by what it labels, for whoever reaches it without seeing it.
+      expect(host().querySelector('#agent-door')?.textContent).toBe('An agent on this computer');
+    });
+
+    it('copies the address, and says it did', async () => {
+      const copied = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: copied },
+        configurable: true,
+      });
+      try {
+        await openAgent({ on: true, port: 4170, url: URL, error: '' });
+        const button = [...section()!.querySelectorAll('button')].find(
+          (one) => one.textContent.trim() === 'Copy',
+        )!;
+        button.click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(copied).toHaveBeenCalledWith(URL);
+        expect(button.textContent.trim()).toBe('Copied');
+      } finally {
+        delete (navigator as { clipboard?: unknown }).clipboard;
+      }
+    });
+
+    /** The Install in Claude Desktop link, found the way a reader finds it: by what it says. */
+    function installLink(): HTMLAnchorElement | null {
+      return (
+        [...(section()?.querySelectorAll<HTMLAnchorElement>('a') ?? [])].find((link) =>
+          link.textContent.includes('Install in Claude Desktop'),
+        ) ?? null
+      );
+    }
+
+    it('offers the Claude Desktop extension after the address, when the server has one', async () => {
+      await openAgent({ on: true, port: 4170, url: URL, error: '', extension: true });
+
+      const link = installLink();
+      expect(link).not.toBeNull();
+      expect(link?.getAttribute('href')).toBe('/api/server/agent/extension');
+      // Saved rather than opened in the window: Claude Desktop opens the file.
+      expect(link?.hasAttribute('download')).toBe(true);
+      // After the address line, not before it.
+      const address = section()!.querySelector('p.url')!;
+      expect(
+        address.compareDocumentPosition(link!) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      // What it is, what Claude Desktop will say about it, and what it needs.
+      const text = section()!.textContent;
+      expect(text).toContain('extension for Claude Desktop');
+      expect(text).toContain('unsigned');
+      expect(text).toContain('only while Lamplit is running');
+    });
+
+    it('offers no extension when the server has none to hand over', async () => {
+      await openAgent({ on: true, port: 4170, url: URL, error: '', extension: false });
+      expect(section()?.querySelector('code')?.textContent).toBe(URL);
+      expect(installLink()).toBeNull();
+      expect(section()?.textContent).not.toContain('unsigned');
+    });
+
+    it('says why, in a warning, when the door could not be opened', async () => {
+      await openAgent({
+        on: false,
+        port: 0,
+        url: '',
+        error: 'port 4170 is in use — another copy of Lamplit may be running.',
+      });
+
+      const warning = section()?.querySelector('.li-warning');
+      expect(warning?.textContent).toContain('port 4170 is in use');
+      expect(warning?.getAttribute('role')).toBe('status');
+      expect(section()?.querySelector('code')).toBeNull();
+    });
+
+    it('says, quietly, when the run turned the door off', async () => {
+      await openAgent({ on: false, port: 0, url: '', error: '' });
+
+      expect(section()?.querySelector('.li-hint')?.textContent).toContain('LAMPLIT_MCP=0');
+      expect(section()?.querySelector('.li-warning')).toBeNull();
+      expect(section()?.querySelector('code')).toBeNull();
+    });
+
+    it('is not on the sheet where the server has no door to report', async () => {
+      await openAgent(null);
+      expect(section()).toBeNull();
+      expect(host().textContent).not.toContain('An agent on this computer');
     });
   });
 

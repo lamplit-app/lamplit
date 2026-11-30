@@ -27,8 +27,9 @@ import { bootstrap } from '../src/bootstrap.js';
 const started = [];
 
 after(async () => {
-  for (const { server, sharing } of started) {
+  for (const { server, sharing, agent } of started) {
     await sharing.close().catch(() => {});
+    await agent.close().catch(() => {});
     await new Promise((fulfil) => {
       server.close(fulfil);
       server.closeIdleConnections();
@@ -52,6 +53,8 @@ async function start(options = {}) {
     // developer's Windows laptop raises the firewall prompt on `npm test`.
     shareHost: '127.0.0.1',
     sharePort: 0,
+    // Open, as it always is, but on any free port: 4170 is the developer's.
+    mcpPort: 0,
     log: () => {},
     ...options,
   });
@@ -69,6 +72,8 @@ describe('bootstrap', () => {
     assert.equal(app.upgraded, false);
     assert.equal(app.updates.enabled, false);
     assert.equal(app.shared.share, false);
+    assert.equal(app.agent.status().on, true);
+    assert.equal(app.agent.status().url, `http://127.0.0.1:${app.agent.status().port}/mcp`);
     assert.equal(typeof app.store.read, 'function');
     assert.equal(typeof app.app, 'function');
     assert.ok(app.server.listening);

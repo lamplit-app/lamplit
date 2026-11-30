@@ -22,6 +22,7 @@ data/
     <id>.json                one chapter: its scene, its messages, its summary
 backups/
   data-2026-09-03.zip        one per day, taken when the server starts
+  agent/                     what an agent replaced, document by document
 ```
 
 `lastRun.json` is the only file here the app writes for itself rather than for you: it is how a
@@ -72,6 +73,16 @@ Both read from the server when they start, and both write to it. Edits in one sh
 other reloads, last write wins, and no file is ever left half-written — the server applies writes
 to a document one at a time, and ignores any that arrive out of order.
 
+### Another writer
+
+A phone on your network and an agent on this computer write to the same files the window does.
+The window does not watch for that; it catches up when you next look at it — bring the tab back,
+or click into the window — and says **Changed outside this window; reloaded.** when anything
+moved. A write the window makes on top of a version it had not seen is refused rather than
+applied, and the window takes the newer version instead, losing what it had typed over it — which
+is why the notice says so. [An agent on this computer](agent.md) has the one case where that
+matters most.
+
 ### With no server at all
 
 The app does not start. It says so, and offers to try again.
@@ -87,6 +98,11 @@ last fourteen. It is cheap insurance against a mistake made inside the app — t
 documents happily, and nothing else on your machine holds a second copy.
 
 `LAMPLIT_BACKUP=0` turns it off. `LAMPLIT_BACKUP_DIR` moves it.
+
+`backups/agent` is a second kind of copy, and only fills up if you connect an agent: before each
+change an agent makes, the document as it stood is kept there, the newest twenty of each. It is
+there whether or not the daily backup is on, because it is undo for today rather than a backup.
+[An agent on this computer](agent.md) says how to put one back.
 
 ## Moving, copying, sharing
 
@@ -115,3 +131,16 @@ network**, which is how you read a story on your phone; see
 opens that anything on your network can knock at — and a phone that has scanned the code can read
 this file, key and all. The traffic is plain HTTP and is not encrypted. It is off until you turn
 it on, and switching it off closes the door again.
+
+## What an agent sends away
+
+Lamplit also keeps a door for an agent on this computer — Claude, for example — at
+`http://127.0.0.1:4170/mcp`. It is always open while Lamplit runs, nothing off this computer can
+reach it, and `LAMPLIT_MCP=0` shuts it for a run. Lamplit sends nothing through it on its own.
+Claude Desktop reaches it through Lamplit's extension, which runs on this computer and passes
+Claude's calls on to that door; it adds no second way out.
+
+But **a story an agent reads goes to whoever runs that agent** — for Claude, Anthropic — the same
+way a story goes to the provider of the model that narrates it. Connecting one is choosing a second
+place your stories go. What it reads includes your connection settings, but **never the key**: no
+answer through that door carries it. [An agent on this computer](agent.md) is the whole of it.

@@ -23,18 +23,23 @@ import { readJson } from './script.mjs';
  * This lives here rather than in tools/package.mjs so that tools/test can run
  * it over a tree it made itself; the mistake it exists to prevent is silent at
  * build time and fatal on the reader's machine.
+ *
+ * `only` narrows the start to some of `from`'s dependencies rather than all of
+ * them: the Claude Desktop extension (`tools/lib/mcpb.mjs`) runs one file of
+ * the server, which needs the MCP SDK and zod and not Express or the QR code
+ * library, and carries exactly what that file imports.
  */
-export function productionClosure({ root, from }) {
+export function productionClosure({ root, from, only }) {
   /** Absolute package folder → the name it was required as. */
   const found = new Map();
   const visited = new Set();
 
-  const visit = (dir) => {
+  const visit = (dir, narrowed) => {
     if (visited.has(dir)) return;
     visited.add(dir);
     const manifest = readJson(join(dir, 'package.json'));
-    const required = Object.keys(manifest.dependencies ?? {});
-    const optional = Object.keys(manifest.optionalDependencies ?? {});
+    const required = narrowed ?? Object.keys(manifest.dependencies ?? {});
+    const optional = narrowed ? [] : Object.keys(manifest.optionalDependencies ?? {});
     for (const dependency of [...required, ...optional]) {
       const target = resolvePackage(dependency, dir);
       if (!target) {
@@ -48,7 +53,7 @@ export function productionClosure({ root, from }) {
     }
   };
 
-  visit(from);
+  visit(from, only ? [...only] : undefined);
 
   const folders = [...found.keys()];
   const staged = new Map();

@@ -1,4 +1,5 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { character as wireCharacter, loreEntry } from '@wire/documents';
 import { DEFAULT_STORY_TITLE } from '../core/defaults';
 import {
   BlockId,
@@ -180,10 +181,7 @@ export class StoryStore {
   addCharacter(name = ''): Character {
     const cast = this.story().characters;
     const character: Character = {
-      id: newId(),
-      name,
-      description: '',
-      enabled: true,
+      ...wireCharacter({ name }),
       // Nobody is asked to choose: the first ten in a story are all different.
       colour: nextColour(cast.map((c) => c.colour)),
     };
@@ -259,15 +257,7 @@ export class StoryStore {
   }
 
   addLore(category: LoreCategory = 'fact'): LoreEntry {
-    const entry: LoreEntry = {
-      id: newId(),
-      title: '',
-      category,
-      keys: [],
-      content: '',
-      enabled: true,
-      alwaysOn: false,
-    };
+    const entry: LoreEntry = loreEntry({ category });
     const world = this.story().world;
     this.patch({ world: { ...world, entries: [...world.entries, entry] } });
     return entry;

@@ -4,7 +4,7 @@
 
 ---
 
-The whole app as one folder, about a megabyte, for any machine that has Node.js on it: the same
+The whole app as one folder, about six megabytes, for any machine that has Node.js on it: the same
 server and the same built app the [desktop app](desktop.md) wraps, without the browser engine.
 This is the way in on a Mac, where there is no installer, and the way in on a machine with no
 desktop to speak of.
@@ -31,6 +31,7 @@ lamplit-0.2.1/
   server/            the persistence server
   public/            the built app, served by it
   node_modules/      the server's production dependencies, and only those
+  lamplit.mcpb       the Claude Desktop extension — see An agent on this computer
   package.json
   README.txt
   data/              created on first run, beside the script
@@ -104,6 +105,16 @@ And by environment variable:
 | `LAMPLIT_HOST` | bind somewhere other than `127.0.0.1` — think before you do |
 | `LAMPLIT_SHARE_PORT` | the port sharing uses, instead of 4177 |
 | `LAMPLIT_SHARE_HOST` | which interface sharing opens on, instead of all of them |
+| `LAMPLIT_MCP=0` | do not open the door for an agent on this computer |
+| `LAMPLIT_MCP_PORT` | the port that door uses, instead of 4170 |
+
+## A second port on this computer
+
+Beside 4177, Lamplit listens on **4170**, on `127.0.0.1` only: the door an agent on this computer
+— Claude Code, for example — reads and sets up your stories through. It does not move to the next
+free port the way 4177 does, because an agent is told the address once; if 4170 is busy, Lamplit
+starts without it and **Preferences → Advanced** says so. Nothing on your network can reach it,
+with sharing on or off. [An agent on this computer](agent.md) has the rest.
 
 ## From your phone
 
@@ -164,7 +175,7 @@ That builds the app and writes two things into `build/`:
 ```
 build/
   lamplit-0.2.1/          the folder, ready to run
-  lamplit-0.2.1.zip       the same folder, ~1 MB
+  lamplit-0.2.1.zip       the same folder, ~6 MB
 ```
 
 ```bash
@@ -177,7 +188,7 @@ npm run package -- --out dist     # write somewhere other than build/
 [The desktop app](desktop.md) wraps exactly this folder — the same server, the same built app, the
 same dependencies — and adds Node.js and a window. Take it if you want one file and one icon.
 
-Take the zip when the machine already has Node and you would rather have a megabyte than a hundred
-of them, when you want the stories in a folder you chose rather than in a profile, or when you are
+Take the zip when the machine already has Node and you would rather have six megabytes than a
+hundred, when you want the stories in a folder you chose rather than in a profile, or when you are
 putting it somewhere that has no desktop to speak of. Both read and write the same files, so
 nothing stops you from using each where it suits.

@@ -2,21 +2,25 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { copyText } from '../../core/clipboard';
 import { desktop } from '../../core/desktop';
 import { Dialogs } from '../../dialogs';
+import { AgentStore } from '../../store/agent-store';
 import { SettingsStore } from '../../store/settings-store';
 import { ShareStore } from '../../store/share-store';
 import { UpdatesStore } from '../../store/updates-store';
 
 /**
- * Under the hood: the update check, the second door, the proxy, and the pill
- * that shows how the prompt was built.
+ * Under the hood: the update check, the second door, the door for agents, the
+ * proxy, and the pill that shows how the prompt was built.
  *
- * Three of the four reach past the app. The update check is a request to
- * GitHub, sharing opens a listener a phone can reach, and the proxy is a
- * setting in the Electron shell — so this is the panel where a switch has to
- * take effect now rather than at the next start, and where the warnings are.
- * Nothing here is about the story, which is why it is folded away.
+ * Four of the five reach past the app. The update check is a request to
+ * GitHub, sharing opens a listener a phone can reach, the agent door is a
+ * listener on this computer that an agent reads the stories through, and the
+ * proxy is a setting in the Electron shell — so this is the panel where a
+ * switch has to take effect now rather than at the next start, and where the
+ * warnings are. Nothing here is about the story, which is why it is folded
+ * away.
  */
 @Component({
   selector: 'li-advanced-panel',
@@ -138,6 +142,55 @@ import { UpdatesStore } from '../../store/updates-store';
           }
         }
 
+        @if (agent.available()) {
+          <hr />
+
+          <!-- Read-only: the door is always open unless the run said
+               otherwise, so what is here is where it is, or why it is not. -->
+          <section class="li-setting" aria-labelledby="agent-door">
+            <span class="li-field-label" id="agent-door">An agent on this computer</span>
+            @if (agent.on()) {
+              <p class="li-hint">
+                An agent running on this computer — Claude, for example — can read every story here
+                and set them up: start a new one, change its world, its cast and its scene, close a
+                chapter. It never writes a prompt or a response. What it reads goes to whoever runs
+                the agent, the way your story goes to your model.
+              </p>
+              <p class="url">
+                Give it this address, which only this computer can reach:
+                <code>{{ agent.url() }}</code>
+                <button matButton (click)="copyAgentUrl()">
+                  {{ copied() ? 'Copied' : 'Copy' }}
+                </button>
+              </p>
+              <!-- Claude Desktop's chat cannot be given that address, so it
+                   gets a file instead: a small extension that reaches it.
+                   Offered only when this copy has one to hand over. -->
+              @if (agent.extension()) {
+                <p>
+                  <a matButton="outlined" [href]="agent.extensionUrl" download>
+                    Install in Claude Desktop
+                  </a>
+                </p>
+                <p class="li-hint">
+                  This saves Lamplit's extension for Claude Desktop; open the file and Claude
+                  Desktop installs it, after saying that it is unsigned. Its tools work only while
+                  Lamplit is running.
+                </p>
+              }
+            } @else if (agent.error()) {
+              <p class="li-warning" role="status">
+                No agent can reach Lamplit this time: {{ agent.error() }}
+              </p>
+            } @else {
+              <p class="li-hint">
+                Turned off for this run: Lamplit was started with LAMPLIT_MCP=0, so no agent can
+                reach it.
+              </p>
+            }
+          </section>
+        }
+
         @if (isDesktop) {
           <hr />
 
@@ -221,9 +274,16 @@ import { UpdatesStore } from '../../store/updates-store';
       }
     }
 
+    /* Room under the phone's address, before its button. In a setting the
+       gap between lines is the setting's own, and a margin on top of it
+       would be drawn twice. */
     .url {
       margin: 0 0 var(--li-space-sm);
       font-size: var(--li-text-sm);
+
+      .li-setting > & {
+        margin: 0;
+      }
       color: var(--li-muted);
 
       code {
@@ -240,6 +300,7 @@ import { UpdatesStore } from '../../store/updates-store';
 export class AdvancedPanel {
   protected readonly settings = inject(SettingsStore);
   protected readonly share = inject(ShareStore);
+  protected readonly agent = inject(AgentStore);
   private readonly updates = inject(UpdatesStore);
   private readonly dialogs = inject(Dialogs);
 
@@ -254,6 +315,23 @@ export class AdvancedPanel {
     // server's own state, it can have been changed from a second window, and
     // nothing outside this panel shows it.
     void this.share.load();
+    // The same, for the same reasons: the door's state is the server's, and a
+    // second copy of Lamplit starting since can have taken its port.
+    void this.agent.load();
+  }
+
+  /** Whether the address has just gone onto the clipboard, for the button to say so. */
+  protected readonly copied = signal(false);
+
+  /**
+   * The address, typed into an agent's settings rather than read: copied so
+   * that nobody has to get a port number right by hand.
+   */
+  protected async copyAgentUrl(): Promise<void> {
+    // Blocked is the one failure, and the address is on screen to type instead.
+    if (!(await copyText(this.agent.url()))) return;
+    this.copied.set(true);
+    setTimeout(() => this.copied.set(false), 1200);
   }
 
   /**

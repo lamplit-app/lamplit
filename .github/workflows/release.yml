@@ -108,8 +108,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      # The third way in, for a machine that has Node and would rather have one
-      # megabyte than a hundred — and the only way in on a Mac. It is zipped
+      # The third way in, for a machine that has Node and would rather have six
+      # megabytes than a hundred — and the only way in on a Mac. It is zipped
       # from the folder the installers were just built from, so the two channels
       # are the same server, the same app and the same dependencies by
       # construction rather than by promise.
@@ -126,9 +126,14 @@ jobs:
       # Unversioned, like the installers, so that
       # releases/latest/download/Lamplit.zip stays a link forever. The version
       # is inside, in package.json and README.txt.
-      - name: Put the zip on the draft release
+      #
+      # The Claude Desktop extension goes up beside it, from the same folder:
+      # tools/package.mjs made it while staging, and the installers carry the
+      # same file. Linux only for the same reason as the zip — one is enough,
+      # and nothing in it is built for a platform (tools/test/mcpb.test.mjs).
+      - name: Put the zip and the Claude Desktop extension on the draft release
         if: ${{ runner.os == 'Linux' && startsWith(github.ref, 'refs/tags/v') }}
-        run: gh release upload "${GITHUB_REF_NAME}" build/Lamplit.zip --clobber
+        run: gh release upload "${GITHUB_REF_NAME}" build/Lamplit.zip build/desktop-stage/lamplit.mcpb --clobber
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -148,5 +153,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: zip
-          path: build/Lamplit.zip
+          path: |
+            build/Lamplit.zip
+            build/desktop-stage/lamplit.mcpb
           if-no-files-found: error

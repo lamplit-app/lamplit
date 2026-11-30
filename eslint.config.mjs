@@ -249,19 +249,33 @@ export default defineConfig([
   {
     // -- The wire ----------------------------------------------------------------
     //
-    // The one file the app and the server both read, and so the one file that
-    // has to be true in a browser bundle and in Node at once. Neither set of
-    // globals, because it uses nothing from either — and nothing imported,
-    // which the rule below says out loud: an import here would have to resolve
-    // on both sides, and a dependency of the contract is a dependency of
-    // everything that reads it.
+    // The files the app and the server both read, and so the files that have
+    // to be true in a browser bundle and in Node at once. Neither set of
+    // globals, because they use nothing from either — and nothing imported
+    // from outside `wire/`, which the rule below says out loud: an import here
+    // would have to resolve on both sides, and a dependency of the contract is
+    // a dependency of everything that reads it. A sibling on the wire is the
+    // one exception, because it is already on both sides and brings nothing
+    // with it: the cast rules need the id the document factories make.
+    //
+    // `crypto` is the one global allowed in: the browser and Node (since 19)
+    // both have it, with the same `randomUUID` and `getRandomValues`, and the
+    // documents need ids.
     files: ['wire/**/*.mjs'],
     extends: [js.configs.recommended],
-    languageOptions: { sourceType: 'module' },
+    languageOptions: { sourceType: 'module', globals: { crypto: 'readonly' } },
     rules: {
       'no-restricted-imports': [
         'error',
-        { patterns: [{ group: ['**'], message: 'The wire imports nothing. See contract.mjs.' }] },
+        {
+          patterns: [
+            {
+              // Anything but `./name.mjs`, a file in this same folder.
+              regex: '^(?!\\./[^/]+\\.mjs$)',
+              message: 'The wire imports nothing but itself. See contract.mjs.',
+            },
+          ],
+        },
       ],
     },
   },

@@ -87,7 +87,34 @@ export const ROUTES = {
   docs: '/api/docs',
   share: '/api/server/share',
   shareQr: '/api/server/share/qr',
+  /** Where the agent door is, asked by the app; on the app's listener, computer only. */
+  agent: '/api/server/agent',
+  /** The Claude Desktop extension, as a download; computer only, like the line above. */
+  agentExtension: '/api/server/agent/extension',
+  /**
+   * The agent door's one path. Not under `api`, and not on the app's listener
+   * at all: it is served by a listener of its own, on `DEFAULT_MCP_PORT`.
+   */
+  mcp: '/mcp',
 };
+
+/**
+ * Where the agent door listens: a fixed loopback port, so that an MCP client
+ * registered against it once keeps working, while the desktop window's own
+ * port changes at every launch. Below the `4177…4187` walk on purpose, so the
+ * two never meet; and it does not walk itself, because a URL that moved
+ * silently is a registration that silently broke.
+ */
+export const DEFAULT_MCP_PORT = 4170;
+
+/**
+ * The Claude Desktop extension's file name: what `tools/mcpb.mjs` writes, what
+ * the packaged app carries beside its server, what the release attaches, and
+ * what the download is saved as. One name, with no version in it, so that
+ * `releases/latest/download/lamplit.mcpb` stays a link the way the
+ * installers' names do.
+ */
+export const EXTENSION_FILE = 'lamplit.mcpb';
 
 // -- what the answers look like ----------------------------------------------
 //
@@ -186,6 +213,30 @@ export const ROUTES = {
  * @property {boolean} share
  * @property {number} port
  * @property {string[]} addresses
+ */
+
+/**
+ * Whether the agent door is open, and where. `error` is a sentence when it was
+ * meant to be open and could not be — a busy port, most likely — and empty
+ * otherwise, including when it was turned off for the run (`on` false, no
+ * error).
+ *
+ * @typedef {object} AgentState
+ * @property {boolean} on
+ * @property {number} port
+ * @property {string} url
+ * @property {string} error
+ */
+
+/**
+ * `GET /api/server/agent`: the door's state, and whether this copy of Lamplit
+ * has a Claude Desktop extension to hand over at `ROUTES.agentExtension`. A
+ * packaged copy always has one; a development run has one once
+ * `npm run mcpb` or `npm run package` has built it. The door does not know
+ * about the file and the file does not depend on the door, which is why the
+ * two are put together by the route rather than by either of them.
+ *
+ * @typedef {AgentState & { extension: boolean }} AgentReport
  */
 
 /**

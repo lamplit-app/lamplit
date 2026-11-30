@@ -37,8 +37,13 @@ const BEACON_BUDGET = 60 * 1024;
  * was refused, or a tab that was looked at again after the phone had been busy
  * — because it is the same fact, and two wordings for it would only invite the
  * reader to work out which is which.
+ *
+ * "Outside this window" rather than "on another device", which is what it said
+ * while a phone or a second tab were the only other writers: an agent on this
+ * computer writes through the MCP door too, and it is not another device. The
+ * window is the one thing all three are outside of.
  */
-const RELOADED = 'Changed on another device; reloaded.';
+const RELOADED = 'Changed outside this window; reloaded.';
 
 interface Queued {
   ref: DocRef;

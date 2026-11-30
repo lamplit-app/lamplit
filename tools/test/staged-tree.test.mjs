@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it } from 'node:test';
-import { builtApp } from '../../server/src/cli.js';
+import { builtApp, findExtension } from '../../server/src/cli.js';
+import { EXTENSION_FILE } from '../../wire/contract.mjs';
 import {
+  STAGED_EXTENSION,
   modeOf,
   parseArguments,
   readmeText,
@@ -233,6 +237,13 @@ describe('the README beside them', () => {
     }
   });
 
+  it('says where the Claude Desktop extension is, and that it is unsigned', () => {
+    const text = readmeText({ version: '1', port: 1 });
+    assert.ok(text.includes(STAGED_EXTENSION), 'names the file in the folder');
+    assert.match(text, /unsigned/);
+    assert.match(text, /Lamplit has to be running/);
+  });
+
   it('is honest about the key on disk', () => {
     // The one thing a reader could not guess and would mind: it is why the
     // paragraph is there, and why nothing may quietly drop it.
@@ -276,6 +287,52 @@ describe('what is copied in whole', () => {
     assert.equal(copies[0].from, join(ROOT, 'server', 'src'));
     assert.equal(copies[1].from, join(ROOT, 'wire'));
     assert.equal(copies[2].from, built);
+  });
+
+  it('takes in whole the folders the agent door is made of', () => {
+    // Copied as trees, so nothing here lists them file by file — which is
+    // what lets a new file go missing without a word. The door imports every
+    // one of these at start-up, and without one it stays shut.
+    const [server, wire] = stagedCopies({ root: ROOT, builtApp: '/b', licencesFile: 'l.txt' });
+    // The bridge too: docs/agent.md points a reader's own `node` at the copy of
+    // it in an unzipped or installed Lamplit, for when extensions are blocked.
+    for (const file of [
+      'index.js',
+      'guards.js',
+      'protocol.js',
+      'tool-definitions.js',
+      'unknown-tools.js',
+      'stdio-bridge.js',
+      'bridge.js',
+    ]) {
+      assert.ok(existsSync(join(server.from, 'mcp', file)), `server/src/mcp/${file}`);
+    }
+    for (const file of ['contract.mjs', 'documents.mjs', 'cast.mjs']) {
+      assert.ok(existsSync(join(wire.from, file)), `wire/${file}`);
+    }
+  });
+
+  it('puts the Claude Desktop extension at the top, where the packaged server looks first', async () => {
+    // The stage's top is the packaged server's root, and `findExtension` asks
+    // the root before it asks `build/`; a copy anywhere else in the stage is
+    // one the Install link never offers.
+    assert.equal(STAGED_EXTENSION, EXTENSION_FILE);
+    assert.doesNotMatch(STAGED_EXTENSION, /\//);
+    const stage = await mkdtemp(join(tmpdir(), 'lamplit-stage-'));
+    try {
+      assert.equal(findExtension(stage), null, 'a stage without one offers none');
+      await mkdir(join(stage, 'build'));
+      await writeFile(join(stage, 'build', EXTENSION_FILE), 'checkout');
+      assert.equal(findExtension(stage), join(stage, 'build', EXTENSION_FILE));
+      await writeFile(join(stage, STAGED_EXTENSION), 'packaged');
+      assert.equal(findExtension(stage), join(stage, STAGED_EXTENSION), 'the packaged one first');
+    } finally {
+      await rm(stage, { recursive: true, force: true });
+    }
+    // Nothing else claims the name: not a tree copied in, not a file written.
+    const copies = stagedCopies({ root: '/repo', builtApp: '/repo/b', licencesFile: 'l.txt' });
+    assert.ok(!copies.some(({ to }) => to === STAGED_EXTENSION));
+    assert.ok(!staged().has(STAGED_EXTENSION));
   });
 
   it('leaves nothing to be copied over something already written', () => {

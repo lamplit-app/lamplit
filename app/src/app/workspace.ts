@@ -73,7 +73,7 @@ export class Workspace {
 
   constructor() {
     this.persistence.listen();
-    this.watchForOtherDevices();
+    this.watchForOtherWriters();
     // Built here rather than left to the first component that wants it: it
     // watches the chapter for a reply finishing, and a chapter with nothing in
     // it yet has no message list to build it.
@@ -140,25 +140,37 @@ export class Workspace {
   }
 
   /**
-   * Coming back to this tab after writing somewhere else.
+   * Coming back to this window after something else wrote the documents.
    *
-   * Only sharing makes this possible at all — a phone on the same network, or
-   * a second tab — and there is no live push, so the moment to look is the
-   * moment somebody looks at this window again. `Persistence` fetches what
-   * moved; the stores read at construction and have to be told to read again,
-   * which is this, because only here is it known whether that is safe.
+   * Three things can: a phone on the same network, a second tab, and an agent
+   * on this computer coming in through the MCP door (`server/src/mcp/`). There
+   * is no live push, so the moment to look is the moment somebody looks at
+   * this window again. `Persistence` fetches what moved; the stores read at
+   * construction and have to be told to read again, which is this, because
+   * only here is it known whether that is safe.
+   *
+   * Two ways of being looked at. `visibilitychange` is a tab brought forward
+   * or a window brought back from the taskbar; `focus` is the one the agent
+   * needs, because the window it was writing beside never stopped being
+   * visible — clicking into Lamplit to type is all there is, and with this the
+   * catching-up happens before the first keystroke. Restoring a minimised
+   * window fires both, so a look already under way is not started again:
+   * one round of requests, and one notice if anything moved.
    *
    * Never mid-turn. Reloading the chapters under a streaming reply would
    * throw away the words arriving in it, and there is no hurry: the effect
    * depends on `isStreaming`, so the moment the turn ends it runs and the
    * catching-up happens then.
    */
-  private watchForOtherDevices(): void {
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState !== 'visible') return;
+  private watchForOtherWriters(): void {
+    let looking: Promise<void> | null = null;
+    const lookAgain = () => {
+      if (looking || document.visibilityState !== 'visible') return;
       if (this.chapters.isStreaming()) return;
-      void this.persistence.refresh();
-    });
+      looking = this.persistence.refresh().finally(() => (looking = null));
+    };
+    document.addEventListener('visibilitychange', lookAgain);
+    window.addEventListener('focus', lookAgain);
 
     let handled = 0;
     effect(() => {

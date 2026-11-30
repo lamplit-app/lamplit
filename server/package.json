@@ -13,7 +13,12 @@
     "node": ">=20.19"
   },
   "dependencies": {
+    "@modelcontextprotocol/server": "2.4.0",
     "express": "^5.2.1",
-    "qrcode": "^1.5.4"
+    "qrcode": "^1.5.4",
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.4.0"
   }
 }

@@ -189,7 +189,7 @@ test.describe('two devices, one document', () => {
     await expect(tokens).toHaveAttribute('aria-checked', 'true');
     await tokens.click();
 
-    await expect(page.getByText('Changed on another device; reloaded.')).toBeVisible();
+    await expect(page.getByText('Changed outside this window; reloaded.')).toBeVisible();
     // What the other device wrote is what is on disk and what is on screen.
     await expect
       .poll(async () => (await server.document('settings'))?.['ui'])
@@ -204,7 +204,7 @@ test.describe('two devices, one document', () => {
     await expect
       .poll(async () => (await server.document('settings'))?.['ui'])
       .toMatchObject({ fontSize: 23, showTokenCounts: false });
-    await expect(page.getByText('Changed on another device; reloaded.')).toBeVisible();
+    await expect(page.getByText('Changed outside this window; reloaded.')).toBeVisible();
   });
 
   test('coming back to the tab shows what the other device wrote', async ({
@@ -231,6 +231,6 @@ test.describe('two devices, one document', () => {
     await other.close();
 
     await expect(page.locator('li-top-bar')).toContainText('Renamed on the phone');
-    await expect(page.getByText('Changed on another device; reloaded.')).toBeVisible();
+    await expect(page.getByText('Changed outside this window; reloaded.')).toBeVisible();
   });
 });

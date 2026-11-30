@@ -1,6 +1,6 @@
 # On your phone
 
-[← Documentation](README.md) · Previous: [Running it anywhere](running-anywhere.md) · Next: [Upgrading](upgrading.md)
+[← Documentation](README.md) · Previous: [Running it anywhere](running-anywhere.md) · Next: [An agent on this computer](agent.md)
 
 ---
 

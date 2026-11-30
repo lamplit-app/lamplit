@@ -27,9 +27,12 @@ New here? Start with **[Getting started](getting-started.md)**.
    machine that has Node.js.
 10. **[On your phone](on-your-phone.md)** — reading and writing on a phone: getting in, what is
     there, what is not, and the home-screen icon.
-11. **[Upgrading](upgrading.md)** — getting the new version, carrying your stories across, and
+11. **[An agent on this computer](agent.md)** — letting an agent such as Claude read your
+    stories and set them up, what it can and cannot change, what it sends away, and installing
+    the Claude Desktop extension.
+12. **[Upgrading](upgrading.md)** — getting the new version, carrying your stories across, and
     which build you are running.
-12. **[Development](development.md)** — repo layout, npm scripts, the test suites, and how these
+13. **[Development](development.md)** — repo layout, npm scripts, the test suites, and how these
     screenshots are made.
 
 Alongside the guide: **[Release notes](releases.md)** — what changed in each version, which is

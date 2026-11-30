@@ -1,5 +1,21 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Story } from '../core/models';
+import {
+  CASTINGS,
+  LORE_CATEGORIES,
+  MOVABLE_BLOCKS,
+  REPLY_LENGTHS,
+  STORY_MODES,
+  chapterDocument,
+  storyDocument,
+} from '@wire/documents';
+import {
+  BlockId,
+  LoreCategory,
+  ReplyLength,
+  RoleplayCasting,
+  Story,
+  StoryMode,
+} from '../core/models';
 import { newId, normaliseChapter, normaliseStory } from './documents';
 
 /**
@@ -111,5 +127,111 @@ describe('newId', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+/**
+ * The wire's factories and this file's readers are two halves of one shape:
+ * the server makes a document with the first, the app opens it with the
+ * second. Reading has to be a no-op on what making produced — anything the
+ * reader filled in or dropped is a field the two disagree about, and a story
+ * made on the server would change the first time the app saved it. The one
+ * thing reading adds on purpose is a character's colour, which is the app's
+ * to give.
+ */
+describe('a document made on the wire, read by the app', () => {
+  const uncoloured = (story: Story) => ({
+    ...story,
+    characters: story.characters.map(({ colour: _colour, ...rest }) => rest),
+  });
+
+  it('reads a story made from nothing back as it was made', () => {
+    const made = storyDocument();
+    const read = normaliseStory(structuredClone(made));
+    expect(uncoloured(read)).toEqual(made);
+  });
+
+  it('reads a story made from every field back as it was made', () => {
+    const made = storyDocument({
+      id: 'story-1',
+      title: 'The Lantern Fair',
+      createdAt: '2026-11-01T10:00:00.000Z',
+      updatedAt: '2026-11-02T10:00:00.000Z',
+      mode: 'roleplay',
+      narrator: { useDefault: false, prompt: 'Tell it as a ballad.' },
+      characters: [
+        { id: 'nell', name: 'Nell', description: 'A lamplighter.', enabled: true },
+        { name: 'Owen', description: 'Her brother.', enabled: false },
+      ],
+      roleplay: {
+        casting: 'one-at-a-time',
+        activeCharacterId: 'nell',
+        instruction: { useDefault: false, prompt: 'Play one voice at a time.' },
+      },
+      persona: { name: 'Ada', description: 'A traveller.' },
+      style: { dialogueOnOwnLine: false, replyLength: 'long' },
+      world: {
+        storySoFar: 'Ada arrived at the fair at dusk.',
+        summary: { useDefault: false, prompt: 'Keep it to a paragraph.' },
+        entries: [
+          {
+            id: 'fair',
+            title: 'The fair',
+            category: 'place',
+            keys: ['fair', 'lanterns'],
+            content: 'Held once a year on the river.',
+            enabled: true,
+            alwaysOn: true,
+            caseSensitive: true,
+            matchWholeWords: true,
+          },
+          { title: 'The toll', keys: ['toll'], content: 'A penny a lantern.' },
+        ],
+        scan: { depth: 8, caseSensitive: true, matchWholeWords: true },
+        extractLore: true,
+      },
+      activeChapterId: 'chapter-1',
+      chapterCounter: 3,
+      promptOrder: ['scene', 'lore', 'story-so-far', 'persona'],
+      autoTheme: true,
+    });
+
+    // Everything given is kept, and what was not is filled in.
+    expect(made.characters[1]?.id).toMatch(/[0-9a-f-]{36}/);
+    expect(made.world.entries[1]?.category).toBe('fact');
+
+    const read = normaliseStory(structuredClone(made));
+    expect(read.characters.every((c) => c.colour)).toBe(true);
+    expect(uncoloured(read)).toEqual(made);
+  });
+
+  it('reads a chapter made from the least it needs back as it was made', () => {
+    const made = chapterDocument('story-1', 1);
+    expect(normaliseChapter(structuredClone(made))).toEqual(made);
+  });
+
+  it('reads a chapter made from every argument back as it was made', () => {
+    const made = chapterDocument('story-1', 4, 'The river at dawn.', 'Low water');
+    expect(normaliseChapter(structuredClone(made))).toEqual(made);
+  });
+});
+
+/**
+ * The wire lists every value a closed field may hold, for a server to check
+ * what it is given against; the app's models say the same as unions. These
+ * fail to compile, not to run, when the two stop agreeing.
+ */
+describe('the wire’s enumerations', () => {
+  type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+
+  it('are the app’s unions, value for value', () => {
+    const agree: [
+      Same<(typeof STORY_MODES)[number], StoryMode>,
+      Same<(typeof CASTINGS)[number], RoleplayCasting>,
+      Same<(typeof REPLY_LENGTHS)[number], ReplyLength>,
+      Same<(typeof LORE_CATEGORIES)[number], LoreCategory>,
+      Same<(typeof MOVABLE_BLOCKS)[number] | 'mode' | 'style' | 'author', BlockId>,
+    ] = [true, true, true, true, true];
+    expect(agree.every(Boolean)).toBe(true);
   });
 });

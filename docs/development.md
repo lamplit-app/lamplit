@@ -26,11 +26,16 @@ app/        Angular 22 workspace — standalone components, signals, zoneless
               the phone-sheet gestures. Nothing here reaches a store
   dialogs.ts  what can be opened over the page, and the flows that chain two
               or three sheets. At the root because it knows every feature
-wire/       the one file the app and the server both read: the revision header,
-            the words of a refusal, the collections, the routes, the shapes of
-            the three answers that are not documents, and the version
-            comparison both sides make. Plain JavaScript with JSDoc types,
-            because the server runs from source; the app reaches it as `@wire`
+wire/       what the app and the server both read. Plain JavaScript with JSDoc
+            types, because the server runs from source; the app reaches it as
+            `@wire`, and a file here imports nothing but its neighbours
+  contract.mjs  the revision header, the words of a refusal, the collections,
+              the routes, the shapes of the answers that are not documents, and
+              the version comparison both sides make
+  documents.mjs a new story, chapter, lore entry and character as the app makes
+              them, the three default instructions, and the lists of what a
+              mode, a casting or a lore kind may be
+  cast.mjs    the rules for the note a chapter gets when the cast changes
 server/     Express 5 — JSON documents on disk, and the built app in front of
             them
   app.js      composition and nothing else: the order the middleware and the
@@ -40,7 +45,8 @@ server/     Express 5 — JSON documents on disk, and the built app in front of
               off, and what counts as a body
   *-router.js the routes, one file per subject: documents (list, read, write,
               delete), sharing (the switch and the QR code), status (which
-              build this is, and whether a newer one exists)
+              build this is, and whether a newer one exists), agent (where the
+              agent door is, or why it is not)
   static-app.js  the built app, cached by name, with the single-page fallback
   store.js    the documents: one FIFO chain per file, atomic writes, and the
               revision guard two writers meet. The two disk shapes — one file,
@@ -51,6 +57,15 @@ server/     Express 5 — JSON documents on disk, and the built app in front of
               command line means, and where the built app is
   share.js    the second listener and the pairing lock in front of it, which is
               how a phone on the same network reads the story
+  mcp/        the agent door: a loopback listener of its own on 4170 and an MCP
+              server on the official SDK behind it. The one part of the
+              server that knows what a story is — everywhere else the server
+              owns the bytes and the app owns the shapes. guards.js is who may
+              knock, tool-definitions.js what is offered, library.js the
+              reads, edits.js every write and journal.js the copy kept first.
+              stdio-bridge.js is the Claude Desktop extension: a stdio MCP
+              server that lists the tools itself and forwards each call to the
+              door (bridge.js); tools/mcpb.mjs zips it into lamplit.mcpb
   version.js  the build stamp: which build this is, and which one wrote this
               data folder last. zip.js and backup.js are the daily archive;
               fs-atomic.js is the write-and-rename all three share; log.js is
@@ -100,12 +115,13 @@ usefully — why each decision went the way it did.
 | `npm start` | Both halves: persistence server on 4177, dev server on 4200 proxying `/api` to it. The proxy is why the API authorises no cross-origin request: nothing calls across. `LAMPLIT_DEV_CORS=1` puts the localhost allowance back for a dev server run without it |
 | `npm run server` | Just the server (and the built app, if there is one). The front end has no standalone mode: it reads its documents from the server or does not start |
 | `npm run build` | Angular production build into `app/dist` |
-| `npm run package` | The runnable zip — see [Running it anywhere](running-anywhere.md) |
+| `npm run package` | The runnable zip — see [Running it anywhere](running-anywhere.md) — with the Claude Desktop extension staged inside it |
+| `npm run mcpb` | Just the Claude Desktop extension, `build/lamplit.mcpb`, which is where a development run's **Install in Claude Desktop** link finds it; until it is built, that link is not shown — see [An agent on this computer](agent.md#claude-desktop) |
 | `npm test` | Unit tests, all three of them: `npm run test:app`, `npm run test:server` and `npm run test:tools` run one on its own |
 | `npm run lint` | ESLint over the whole tree: the type-aware rule sets on `app/`, the recommended ones on everything else. `npm run lint:fix` applies what can be applied |
 | `npm run e2e` | Builds the app, then the full Playwright suite |
 | `npm run e2e:quick` | Playwright without the build (skips the specs that need it) |
-| `npm run smoke` | Packages, unzips the archive into an empty folder, and starts it — a genuinely fresh install to walk by hand. `--check` stops as soon as it answers `/api/health` and exits, which is how CI runs it |
+| `npm run smoke` | Packages, unzips the archive into an empty folder, and starts it — a genuinely fresh install to walk by hand. `--check` stops as soon as it answers `/api/health`, the agent door answers an MCP `initialize` and `tools/list`, and the Claude Desktop extension downloads, and exits, which is how CI runs it; under `--check` the door takes any free port, so a Lamplit already open on 4170 is left alone |
 | `npm run screenshots` | Regenerates every picture in `docs/images` |
 | `npm run icons` | Regenerates favicon.ico and apple-touch-icon.png from `app/public/favicon.svg` |
 | `npm run providers` | Asks every provider in the list whether it still lets a browser call it, and prints the table for [Models and parameters](models-and-parameters.md). Not in CI: it makes a real request to every company on the list |
@@ -126,7 +142,9 @@ startup load, coalescing, sequence numbers, offline queueing, and refusing to st
 server). `node --test` for the server: the document store's write ordering and atomic writes, the
 API, the zip writer, the daily backup, the build stamp (reading it, the dev fallback, and how an
 upgrade is noticed), the command line (a port that is not one is a line, not a stack trace), and
-the start-up sequence itself, on port 0 with the backup and the update check off. `node --test`
+the start-up sequence itself, on port 0 with the backup and the update check off, and the agent
+door — who it refuses, every tool through a real MCP client, that no write touches a prompt or a
+response, the cast note, and the journal. `node --test`
 again for the scripts in `tools/` and the desktop shell's own modules, which have no other way of
 being caught: reading the changelog's top section and the page the website is made from, the
 arguments and the flags of the desktop build, which of the shell's modules the installers actually
@@ -226,7 +244,13 @@ A few things are worth knowing before reading it:
   `lamplit-theme`, which `public/boot-theme.js` reads before the stylesheet so that the first frame
   is the theme you chose rather than the one that arrives a fetch later.
 - **No SDK, no HTTP client, no state library.** `fetch`, a hand-written SSE parser, and
-  `AbortController` for Stop.
+  `AbortController` for Stop. The one SDK in the repository is on the server, in the agent door,
+  because MCP changes faster than a hand-written copy of it would keep up with.
+- **The server does not know what a story is — except in one folder.** Everywhere else it stores
+  bytes and the app owns every document's shape. An agent needs a story's world and a chapter's
+  transcript, not bytes, so `server/src/mcp/` knows, from the shapes in `wire/documents.mjs` and
+  `wire/cast.mjs` that the app makes its own documents with. A change to what a story is changes
+  `app/`, `wire/` and that folder. [An agent on this computer](agent.md) is what it is for.
 - **Angular 22, zoneless.** Signals throughout, the new control flow, `inject()`, standalone
   components. Material is used for dialogs, menus, tabs, sliders, switches and tooltips; everything
   that has to look good — the chat itself, and every field in it — is hand-written. A field is a

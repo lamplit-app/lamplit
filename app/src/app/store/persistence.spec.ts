@@ -469,7 +469,7 @@ describe('Persistence', () => {
     // which is what the notice is for.
     expect(persistence.read<{ title: string }>('story:abc')?.title).toBe('Renamed on the phone');
     expect(server.documents.get('story:abc')).toEqual(story('abc', 'Renamed on the phone'));
-    expect(persistence.notice()).toContain('another device');
+    expect(persistence.notice()).toBe('Changed outside this window; reloaded.');
     expect(persistence.changed()).toBe(1);
     // Not "refused": there is nothing left unsaved and nothing to try again.
     expect(persistence.status()).toBe('saved');

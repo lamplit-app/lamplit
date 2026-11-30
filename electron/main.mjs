@@ -73,6 +73,13 @@ let server = null;
  * @type {{ close(): Promise<void> } | null}
  */
 let sharing = null;
+/**
+ * The agent door, on the same terms: the shell owns when it closes and knows
+ * nothing else about it. What it serves is `server/src/mcp/`'s business.
+ *
+ * @type {{ close(): Promise<void> } | null}
+ */
+let agent = null;
 let finished = false;
 /** @type {import('electron').BrowserWindow | null} */
 let window = null;
@@ -130,6 +137,7 @@ async function start() {
     port: 0,
   });
   sharing = started.sharing;
+  agent = started.agent;
   server = started.server;
   if (started.upgraded) {
     console.log(`upgraded ${started.previousVersion} → ${started.build.version}`);
@@ -140,6 +148,10 @@ async function start() {
   if (started.shared.error) {
     console.warn(`sharing was on, but could not be opened: ${started.shared.error}`);
   }
+  // The same for the agent door: said, and never in the way of the window.
+  const door = started.agent.status();
+  if (door.on) console.log(`agent door at ${door.url}`);
+  else if (door.error) console.warn(`the agent door could not be opened: ${door.error}`);
 
   denyPermissions();
   ipcMain.handle('lamplit:open-data-folder', openDataFolder);
@@ -223,9 +235,12 @@ app.on('will-quit', (event) => {
   server = null;
   const shared = sharing;
   sharing = null;
+  const door = agent;
+  agent = null;
   shutDown({
     server: closing,
     sharing: shared,
+    agent: door,
     finish: () => {
       finished = true;
       // Not app.quit(): once a quit has been prevented, Electron ignores the

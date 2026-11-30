@@ -1,9 +1,12 @@
 import { createServer } from 'node:http';
 import { createApp } from './app.js';
 import { backupOnStartup } from './backup.js';
+import { findExtension } from './cli.js';
 import { DEFAULT_PORT, listenWalking } from './ports.js';
 import { defaultLog } from './log.js';
 import { createSharing, localAddresses } from './share.js';
+import { DEFAULT_MCP_PORT } from '../../wire/contract.mjs';
+import { createAgentDoor } from './mcp/index.js';
 import { DocumentStore } from './store.js';
 import { createUpdateChecker } from './updates.js';
 import { readBuildInfo, recordRun, versionLine } from './version.js';
@@ -15,7 +18,7 @@ import { readBuildInfo, recordRun, versionLine } from './version.js';
  * shell — and behind them there is one app. Everything between "a folder of
  * documents" and "a URL to open it at" is here rather than in each of them:
  * which build this is, what ran here last, the update checker, sharing, the
- * Express app, the store, the listener, the daily backup. The shell used to
+ * Express app, the store, the listener, the agent door, the daily backup. The shell used to
  * re-implement the sequence through six imports of this folder's private
  * modules, and the two orders had already drifted apart.
  *
@@ -39,6 +42,8 @@ export { DEFAULT_PORT, localAddresses, versionLine };
  * @property {object} updates                           the update checker the API serves
  * @property {object} sharing                           the second listener, whoever owns it
  * @property {{share: boolean, error: string}} shared   whether it opened, and why not
+ * @property {{status(): import('../../wire/contract.mjs').AgentState, close(): Promise<void>}} agent
+ *   the agent door; `status()` says where it is, or why it is not
  * @property {import('express').Express} app
  * @property {object} store
  * @property {import('node:http').Server} server        listening already
@@ -83,6 +88,13 @@ export async function bootstrap({
   // Every interface, which is the point of sharing. Narrower is for a machine
   // with a reason to offer one adapter, and for this project's own e2e suite.
   shareHost = process.env['LAMPLIT_SHARE_HOST'],
+  // The agent door: always open, on a port that does not move, unless a run
+  // says otherwise. Port 0 is any free one, which is what the test harnesses
+  // ask for so that they never take the port a reader's own Lamplit has.
+  mcp = process.env['LAMPLIT_MCP'] !== '0',
+  mcpPort = process.env['LAMPLIT_MCP_PORT']
+    ? Number(process.env['LAMPLIT_MCP_PORT'])
+    : DEFAULT_MCP_PORT,
 }) {
   // Which build this is: the stamp next to the built app in a packaged copy,
   // package.json and git when running from the repository.
@@ -99,6 +111,20 @@ export async function bootstrap({
   // called `init()` on a thing it had not asked for — a two-phase start that
   // no signature admitted to.
   const store = new DocumentStore(dataDir, { log });
+
+  // Over the same store the app writes through, so the two writers' `rev`
+  // guards are one guard. Opened last, below, once there is an app to be
+  // beside: a door left open by a start that then failed would hold its port.
+  const agent = createAgentDoor({
+    store,
+    version: build.version,
+    // The journal of what the agent replaced goes beside the daily archives,
+    // whether or not this run takes one: it is undo for today, not a backup.
+    backupsDir,
+    enabled: mcp,
+    port: mcpPort,
+    log,
+  });
 
   // Made before the app because the app registers the routes that read it, and
   // handed the app straight after because it is the app it puts behind the
@@ -120,6 +146,12 @@ export async function bootstrap({
     hosts: host === '0.0.0.0' ? [] : [host],
     devCors,
     sharing,
+    // Handed in shut: the route asks it where it is at request time, and by
+    // the first request it has been opened below.
+    agent,
+    // The Claude Desktop extension, beside the server in a packaged copy or in
+    // `build/` in a checkout; looked for when it is asked for.
+    extension: () => findExtension(root),
     store,
     log,
   });
@@ -130,6 +162,10 @@ export async function bootstrap({
 
   const server = await listenWalking(createServer(app), port, host, log);
 
+  // Never throws: a busy port is `agent.status().error`, and the app is up
+  // either way.
+  await agent.init();
+
   return {
     build,
     previousVersion,
@@ -137,6 +173,7 @@ export async function bootstrap({
     updates,
     sharing,
     shared,
+    agent,
     app,
     store,
     server,

@@ -6,7 +6,7 @@ import { once } from 'node:events';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { IS_BUILT } from './persistence-server';
+import { IS_BUILT, ensureExtension } from './persistence-server';
 
 /**
  * The desktop shell, started the way a person starts it: one process, no port
@@ -68,7 +68,9 @@ test.beforeAll(async () => {
   userData = await mkdtemp(join(tmpdir(), 'lamplit-desktop-'));
   app = await electron.launch({
     args: [ELECTRON_DIR],
-    env: { ...process.env, LAMPLIT_USER_DATA: userData },
+    // Any free port for the agent door: 4170 belongs to the developer's own
+    // Lamplit, and the shell must start the door the way it always does.
+    env: { ...process.env, LAMPLIT_USER_DATA: userData, LAMPLIT_MCP_PORT: '0' },
   });
   window = await app.firstWindow();
 
@@ -135,7 +137,7 @@ test('hands a second launch back to the window already open', async () => {
     .catch((error: Error) => error.message);
 
   const second = spawn(binary, [...SANDBOX_ARGS, ELECTRON_DIR], {
-    env: { ...process.env, LAMPLIT_USER_DATA: userData },
+    env: { ...process.env, LAMPLIT_USER_DATA: userData, LAMPLIT_MCP_PORT: '0' },
     stdio: ['ignore', 'ignore', 'pipe'],
   });
   // Kept so that a second launch which dies says why, in the failure itself.
@@ -308,6 +310,65 @@ test('writes its documents into the profile, not beside the app', async () => {
       { timeout: 15_000 },
     )
     .toBe('a-key-typed-in-the-desktop-app');
+});
+
+/**
+ * The Install in Claude Desktop link, inside the window rather than a browser
+ * tab. Two things could have stopped it here and nowhere else: the navigation
+ * guard, which sends anything it does not recognise out to the system
+ * browser, and Electron's handling of downloads, which a browser tab does not
+ * share. The link carries `download`, so Chromium saves rather than
+ * navigates, and the guard never sees it.
+ *
+ * The shell adds nothing for this: with no `will-download` handler of its own,
+ * Electron asks where to save with the system's Save dialog, as a browser
+ * would. That dialog is native and cannot be clicked from here, so the test
+ * stands in for the person the way the close test below does — a
+ * `will-download` listener that chooses the place — and checks what the
+ * dialog would have been offered: the right name, the right bytes, and the
+ * window still on the app. The link itself is drawn by the Advanced panel,
+ * which a first run cannot reach past the connection sheet; it is the same
+ * element, an `<a href download>` at the same route, and `agent.spec.ts`
+ * clicks the real one in a browser.
+ */
+test('saves the Claude Desktop extension from its link, rather than navigating away', async () => {
+  const extension = await ensureExtension();
+  const saveTo = join(userData, 'saved-extension.mcpb');
+  await app.evaluate(({ session }, path) => {
+    const seen: { name?: string; state?: string } = {};
+    (globalThis as { downloaded?: typeof seen }).downloaded = seen;
+    session.defaultSession.once('will-download', (_event, item) => {
+      seen.name = item.getFilename();
+      item.setSavePath(path);
+      item.once('done', (_done, state) => (seen.state = state));
+    });
+  }, saveTo);
+
+  const before = window.url();
+  await window.evaluate((href) => {
+    const link = document.createElement('a');
+    link.href = href;
+    link.setAttribute('download', '');
+    document.body.append(link);
+    link.click();
+    link.remove();
+  }, '/api/server/agent/extension');
+
+  await expect
+    .poll(
+      () =>
+        app.evaluate(
+          () => (globalThis as { downloaded?: { state?: string } }).downloaded?.state ?? '',
+        ),
+      { timeout: 15_000 },
+    )
+    .toBe('completed');
+  const seen = await app.evaluate(
+    () => (globalThis as { downloaded?: { name?: string } }).downloaded ?? {},
+  );
+  expect(seen.name).toBe('lamplit.mcpb');
+  expect(await readFile(saveTo)).toEqual(await readFile(extension));
+  expect(window.url()).toBe(before);
 });
 
 /**

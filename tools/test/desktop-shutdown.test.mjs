@@ -109,6 +109,26 @@ describe('shutting down', () => {
     await new Promise((fulfil) => setImmediate(fulfil));
   });
 
+  it('drops the agent door the same way, and a failure to close it stops nothing', async () => {
+    // An agent holding its socket open is the phone's case again; the door is
+    // closed before the app's own listener and is not waited on either.
+    const server = pretendServer();
+    let finished = 0;
+    let closed = 0;
+    const agent = {
+      close: () => {
+        closed += 1;
+        return Promise.reject(new Error('the agent hung on'));
+      },
+    };
+    shutDown({ server, sharing: null, agent, finish: () => (finished += 1), after: () => 0 });
+    assert.equal(closed, 1);
+    assert.deepEqual(server.calls, ['close', 'idle']);
+    server.finished();
+    assert.equal(finished, 1);
+    await new Promise((fulfil) => setImmediate(fulfil));
+  });
+
   it('finishes at once when there was never a server', () => {
     // The window failed before `bootstrap` returned, and there is nothing to
     // be graceful about. This used to be an early return in the handler.
